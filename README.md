@@ -1,5 +1,7 @@
 # GEFCom2014 Price Forecasting & Strategy Backtest
 
+> [中文版 (Chinese)](README_CN.md)
+
 A walk-forward backtesting framework for electricity price forecasting, built on the
 [GEFCom2014](https://www.sciencedirect.com/journal/international-journal-of-forecasting/special-issue/9P7JB0ZSF0X)
 price track data. The project predicts hourly zonal electricity prices and converts

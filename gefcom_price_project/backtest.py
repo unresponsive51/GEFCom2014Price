@@ -4,6 +4,7 @@ import pandas as pd
 
 from .features import modeling_frame
 from .forecast import forecast_target_day_from_frame
+from .strategy import apply_threshold_strategy
 
 
 def walk_forward_backtest(
@@ -17,6 +18,7 @@ def walk_forward_backtest(
     threshold: float = 0.01,
     cost_bps: float = 5.0,
     random_state: int = 42,
+    apply_strategy: bool = True,
 ) -> pd.DataFrame:
     frame = modeling_frame(raw_df)
     dates = pd.Series(sorted(raw_df["timestamp"].dt.normalize().unique()))
@@ -40,12 +42,33 @@ def walk_forward_backtest(
             threshold=threshold,
             cost_bps=cost_bps,
             random_state=random_state,
+            apply_strategy=apply_strategy,
         )
         outputs.append(forecast)
 
     if not outputs:
         raise ValueError("No backtest dates selected")
     result = pd.concat(outputs, ignore_index=True)
-    result["cumulative_return"] = result["strategy_return"].fillna(0).cumsum()
-    result["equity"] = 1.0 + result["cumulative_return"]
+
+    if apply_strategy:
+        result["cumulative_return"] = result["strategy_return"].fillna(0).cumsum()
+        result["equity"] = 1.0 + result["cumulative_return"]
     return result
+
+
+def postprocess_strategy(
+    raw_result: pd.DataFrame,
+    strategy_quantile: str = "q50",
+    threshold: float = 0.01,
+    cost_bps: float = 5.0,
+) -> pd.DataFrame:
+    """Apply strategy & cumulative metrics to a raw (strategy‑free) result."""
+    out = apply_threshold_strategy(
+        raw_result,
+        pred_col=strategy_quantile,
+        threshold=threshold,
+        cost_bps=cost_bps,
+    )
+    out["cumulative_return"] = out["strategy_return"].fillna(0).cumsum()
+    out["equity"] = 1.0 + out["cumulative_return"]
+    return out

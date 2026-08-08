@@ -15,6 +15,7 @@ def forecast_target_day_from_frame(
     threshold: float = 0.01,
     cost_bps: float = 5.0,
     random_state: int = 42,
+    apply_strategy: bool = True,
 ) -> tuple[pd.DataFrame, dict[str, object]]:
     target_day = pd.Timestamp(target_date).normalize()
 
@@ -32,10 +33,24 @@ def forecast_target_day_from_frame(
     models = train_quantile_models(X_train, y_train, quantiles, random_state=random_state)
     preds = predict_quantiles(models, X_test)
 
-    result = test[["timestamp", "date", "hour", "zonal_price", "price_lag_24"]].copy()
-    result = result.rename(columns={"zonal_price": "actual", "price_lag_24": "reference_price"})
-    result = pd.concat([result.reset_index(drop=True), preds.reset_index(drop=True)], axis=1)
-    result = apply_threshold_strategy(result, pred_col=strategy_quantile, threshold=threshold, cost_bps=cost_bps)
+    base_cols = ["timestamp", "date", "hour", "zonal_price", "price_lag_24",
+                 "forecast_zonal_load"]
+    result = test[base_cols].copy()
+    result = result.rename(columns={
+        "zonal_price": "actual",
+        "price_lag_24": "reference_price",
+    })
+    result = pd.concat(
+        [result.reset_index(drop=True), preds.reset_index(drop=True)], axis=1
+    )
+
+    if apply_strategy:
+        result = apply_threshold_strategy(
+            result,
+            pred_col=strategy_quantile,
+            threshold=threshold,
+            cost_bps=cost_bps,
+        )
 
     metadata = {
         "target_date": target_date,
@@ -56,6 +71,7 @@ def forecast_target_day(
     threshold: float = 0.01,
     cost_bps: float = 5.0,
     random_state: int = 42,
+    apply_strategy: bool = True,
 ) -> tuple[pd.DataFrame, dict[str, object]]:
     frame = modeling_frame(raw_df)
     return forecast_target_day_from_frame(
@@ -66,4 +82,5 @@ def forecast_target_day(
         threshold=threshold,
         cost_bps=cost_bps,
         random_state=random_state,
+        apply_strategy=apply_strategy,
     )
